@@ -1,6 +1,5 @@
 """
-Interactive Brokers (IBKR) implementation using ib_insync.
-Supports paper trading API for demo purposes.
+Legacy IBKR data adapter. It is not connected to the research API.
 """
 import asyncio
 from typing import Optional, List, Dict, Any
@@ -9,7 +8,7 @@ import logging
 import re
 import math
 
-from ib_insync import IB, Stock, Option, Forex, Contract, Index, MarketOrder, LimitOrder
+from ib_insync import IB, Stock, Option, Forex, Contract, Index
 import pandas as pd
 import yfinance as yf
 
@@ -33,7 +32,7 @@ class IBKRBroker(BaseBroker):
     async def connect(self) -> bool:
         """Connect to IB Gateway/TWS on paper trading port."""
         try:
-            await self.ib.connectAsync(self.host, self.port, clientId=self.client_id, timeout=10)
+            await self.ib.connectAsync(self.host, self.port, clientId=self.client_id, timeout=10, readonly=True)
             await asyncio.sleep(0.2)
             self.connected = self.ib.isConnected()
             logger.info(f"IBKR Connected: {self.connected}")
@@ -190,177 +189,10 @@ class IBKRBroker(BaseBroker):
                 return pos
         return None
     
-    async def place_order(self, symbol: str, side: str, quantity: float,
-                         order_type: str = "market", price: Optional[float] = None) -> Order:
-        """Place a market or limit order."""
-        try:
-            contract = Stock(symbol, "SMART", "USD")
-            qualified = await self.ib.qualifyContractsAsync(contract)
-            if qualified:
-                contract = qualified[0]
-            
-            if order_type == "market":
-                order = self.ib.placeOrder(contract, MarketOrder(side.upper(), quantity))
-            else:  # limit
-                order = self.ib.placeOrder(contract, LimitOrder(side.upper(), quantity, price))
-            
-            return Order(
-                order_id=str(order.orderId),
-                symbol=symbol,
-                side=side,
-                order_type=order_type,
-                quantity=quantity,
-                price=price,
-                status="submitted",
-                timestamp=datetime.now(),
-            )
-        except Exception as e:
-            logger.error(f"Failed to place order: {e}")
-            return None
 
-    async def place_forex_order(self, pair: str, side: str, quantity: int) -> Optional[Order]:
-        """Place a forex market order (IBKR paper/live depending on current session)."""
-        try:
-            normalized = str(pair or "").upper().replace("=X", "")
-            if not normalized:
-                return None
 
-            contract = Forex(normalized)
-            qualified = await self.ib.qualifyContractsAsync(contract)
-            if qualified:
-                contract = qualified[0]
-            contract = self._normalize_contract_for_quote(contract)
 
-            trade = self.ib.placeOrder(contract, MarketOrder(side.upper(), int(quantity), tif="IOC"))
-            return Order(
-                order_id=str(trade.order.orderId),
-                symbol=normalized,
-                side=side.lower(),
-                order_type="market",
-                quantity=float(quantity),
-                price=None,
-                status="submitted",
-                timestamp=datetime.now(),
-            )
-        except Exception as e:
-            logger.error("Failed to place forex order %s %s: %s", pair, side, e)
-            return None
-
-    async def place_crypto_order(self, symbol: str, side: str, quantity: float) -> Optional[Order]:
-        """Place a crypto market order through IBKR's PAXOS venue when available."""
-        try:
-            normalized = str(symbol or "").upper().strip()
-            if not normalized or "-" not in normalized:
-                return None
-
-            base, quote = normalized.split("-", 1)
-            contract = Contract(secType="CRYPTO", symbol=base, currency=quote, exchange="PAXOS")
-            qualified = await self.ib.qualifyContractsAsync(contract)
-            if qualified:
-                contract = qualified[0]
-            contract = self._normalize_contract_for_quote(contract)
-
-            side_upper = side.upper()
-            if side_upper == "BUY":
-                # IBKR crypto market buys require cashQty in quote currency (USD).
-                notional_usd = 0.0
-                try:
-                    tickers = await self.ib.reqTickersAsync(contract)
-                    if tickers:
-                        t = tickers[0]
-                        bid = float(getattr(t, "bid", 0.0) or 0.0)
-                        ask = float(getattr(t, "ask", 0.0) or 0.0)
-                        last = float(getattr(t, "last", 0.0) or 0.0)
-                        px = (bid + ask) / 2 if bid > 0 and ask > 0 else last
-                        if px > 0:
-                            notional_usd = float(quantity) * px
-                except Exception:
-                    notional_usd = 0.0
-
-                if notional_usd <= 0:
-                    # Fallback interprets quantity as a USD notional when price is unavailable.
-                    notional_usd = float(quantity)
-
-                order = MarketOrder(side_upper, 0)
-                order.cashQty = round(max(notional_usd, 10.0), 2)
-                order.tif = "IOC"
-                trade = self.ib.placeOrder(contract, order)
-            else:
-                trade = self.ib.placeOrder(contract, MarketOrder(side_upper, float(quantity), tif="IOC"))
-            return Order(
-                order_id=str(trade.order.orderId),
-                symbol=normalized,
-                side=side.lower(),
-                order_type="market",
-                quantity=float(quantity),
-                price=None,
-                status="submitted",
-                timestamp=datetime.now(),
-            )
-        except Exception as e:
-            logger.error("Failed to place crypto order %s %s: %s", symbol, side, e)
-            return None
-
-    async def sell_covered_call(
-        self,
-        symbol: str,
-        expiry: str,
-        strike: float,
-        contracts: int = 1,
-        limit_price: Optional[float] = None,
-    ) -> Optional[Order]:
-        """Submit a covered-call sell order on IBKR.
-
-        Note: caller is responsible for ensuring sufficient underlying shares.
-        """
-        try:
-            if contracts <= 0:
-                return None
-
-            contract = Option(symbol, expiry, float(strike), "C", "SMART")
-            qualified = await self.ib.qualifyContractsAsync(contract)
-            if qualified:
-                contract = qualified[0]
-
-            if limit_price is not None and float(limit_price) > 0:
-                ib_order = LimitOrder("SELL", contracts, float(limit_price))
-                order_type = "limit"
-                order_price = float(limit_price)
-            else:
-                ib_order = MarketOrder("SELL", contracts)
-                order_type = "market"
-                order_price = None
-
-            trade = self.ib.placeOrder(contract, ib_order)
-
-            return Order(
-                order_id=str(trade.order.orderId),
-                symbol=symbol,
-                side="sell",
-                order_type=order_type,
-                quantity=float(contracts),
-                price=order_price,
-                status="submitted",
-                timestamp=datetime.now(),
-            )
-        except Exception as e:
-            logger.error(
-                "Failed to submit covered call for %s %s C %.2f: %s",
-                symbol,
-                expiry,
-                strike,
-                e,
-            )
-            return None
     
-    async def cancel_order(self, order_id: str) -> bool:
-        """Cancel an order."""
-        try:
-            self.ib.cancelOrder(int(order_id))
-            return True
-        except Exception as e:
-            logger.error(f"Failed to cancel order: {e}")
-            return False
     
     async def get_order_status(self, order_id: str) -> Optional[Order]:
         """Get order status."""
@@ -575,115 +407,6 @@ class IBKRBroker(BaseBroker):
             logger.error("Failed to get IBKR trade logs: %s", e)
             return []
 
-    async def quick_forex_round_trips(self, rounds: int = 6, quantity: int = 1000) -> List[Dict[str, Any]]:
-        """Submit tiny IBKR paper forex round trips and return normalized records."""
-        rows: List[Dict[str, Any]] = []
-        now = datetime.now()
-
-        safe_rounds = max(2, min(int(rounds), 12))
-        safe_qty = max(1000, min(int(quantity), 5000))
-        pairs = ["EURUSD", "GBPUSD", "AUDUSD", "NZDUSD"]
-
-        for idx in range(safe_rounds):
-            pair = pairs[idx % len(pairs)]
-            side = "buy" if idx % 2 == 0 else "sell"
-            close_side = "sell" if side == "buy" else "buy"
-
-            try:
-                contract = Forex(pair)
-                qualified = await self.ib.qualifyContractsAsync(contract)
-                if qualified:
-                    contract = qualified[0]
-
-                entry = 0.0
-                try:
-                    tickers = await self.ib.reqTickersAsync(contract)
-                    if tickers:
-                        t = tickers[0]
-                        bid = float(getattr(t, "bid", 0.0) or 0.0)
-                        ask = float(getattr(t, "ask", 0.0) or 0.0)
-                        last = float(getattr(t, "last", 0.0) or 0.0)
-                        entry = (bid + ask) / 2.0 if bid > 0 and ask > 0 else last
-                except Exception:
-                    entry = 0.0
-                if not entry:
-                    entry = {"EURUSD": 1.08, "GBPUSD": 1.27, "AUDUSD": 0.66, "NZDUSD": 0.60}.get(pair, 1.0)
-
-                open_trade = self.ib.placeOrder(contract, MarketOrder(side.upper(), safe_qty))
-                await asyncio.sleep(0.8)
-                close_trade = self.ib.placeOrder(contract, MarketOrder(close_side.upper(), safe_qty))
-                await asyncio.sleep(0.8)
-
-                exit_price = entry
-                try:
-                    tickers = await self.ib.reqTickersAsync(contract)
-                    if tickers:
-                        t = tickers[0]
-                        bid = float(getattr(t, "bid", 0.0) or 0.0)
-                        ask = float(getattr(t, "ask", 0.0) or 0.0)
-                        last = float(getattr(t, "last", 0.0) or 0.0)
-                        px = (bid + ask) / 2.0 if bid > 0 and ask > 0 else last
-                        if px > 0:
-                            exit_price = px
-                except Exception:
-                    pass
-                fees = round(0.8 + safe_qty * 0.00003, 2)
-                gross = (exit_price - entry) * safe_qty if side == "buy" else (entry - exit_price) * safe_qty
-                gross = round(float(gross), 2)
-                net = round(gross - fees, 2)
-
-                rows.append(
-                    {
-                        "trade_id": f"TRYLIVE-{now.strftime('%Y%m%d%H%M%S')}-{idx + 1:02d}",
-                        "timestamp": datetime.now().isoformat(),
-                        "strategy": "try_buy_sell_live",
-                        "asset_type": "forex",
-                        "symbol": pair,
-                        "underlying": pair,
-                        "side": side,
-                        "quantity": safe_qty,
-                        "entry_price": round(float(entry), 5),
-                        "exit_price": round(float(exit_price), 5),
-                        "fees": fees,
-                        "gross_pnl": gross,
-                        "net_pnl": net,
-                        "status": "closed",
-                        "order_submitted": True,
-                        "execution_origin": "live_paper",
-                        "is_simulated": False,
-                        "notes": (
-                            "Tiny live paper round-trip via IBKR"
-                            f" (open_id={getattr(getattr(open_trade, 'order', None), 'orderId', 'n/a')},"
-                            f" close_id={getattr(getattr(close_trade, 'order', None), 'orderId', 'n/a')})"
-                        ),
-                    }
-                )
-            except Exception as e:
-                logger.error("Failed live paper round trip for %s: %s", pair, e)
-                rows.append(
-                    {
-                        "trade_id": f"TRYLIVE-{now.strftime('%Y%m%d%H%M%S')}-{idx + 1:02d}-FAILED",
-                        "timestamp": datetime.now().isoformat(),
-                        "strategy": "try_buy_sell_live",
-                        "asset_type": "forex",
-                        "symbol": pair,
-                        "underlying": pair,
-                        "side": side,
-                        "quantity": safe_qty,
-                        "entry_price": 0.0,
-                        "exit_price": None,
-                        "fees": 0.0,
-                        "gross_pnl": 0.0,
-                        "net_pnl": 0.0,
-                        "status": "closed",
-                        "order_submitted": False,
-                        "execution_origin": "live_paper",
-                        "is_simulated": False,
-                        "notes": f"Live paper submission failed: {e}",
-                    }
-                )
-
-        return rows
     
     def _get_account_value(self, account_summary, key: str, account_id: Optional[str] = None, currency: Optional[str] = None) -> float:
         """Extract value from account summary."""

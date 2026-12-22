@@ -80,16 +80,7 @@ class BaseBroker(ABC):
         """Get a specific position."""
         pass
     
-    @abstractmethod
-    async def place_order(self, symbol: str, side: str, quantity: float, 
-                         order_type: str = "market", price: Optional[float] = None) -> Order:
-        """Place a new order."""
-        pass
     
-    @abstractmethod
-    async def cancel_order(self, order_id: str) -> bool:
-        """Cancel an open order."""
-        pass
     
     @abstractmethod
     async def get_order_status(self, order_id: str) -> Order:

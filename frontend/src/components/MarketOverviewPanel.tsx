@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { marketApi } from '@/lib/api';
+import { startPolling } from '@/lib/polling';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 type IndexPoint = {
@@ -20,20 +21,6 @@ type MarketIndex = {
   trend: 'up' | 'down';
   points: IndexPoint[];
 };
-
-const FALLBACK_INDICES: MarketIndex[] = [
-  {
-    symbol: '^GSPC',
-    name: 'S&P 500',
-    region: 'US',
-    price: 0,
-    previous_close: 0,
-    change: 0,
-    change_pct: 0,
-    trend: 'up',
-    points: [],
-  },
-];
 
 export default function MarketOverviewPanel() {
   const [loading, setLoading] = useState(true);
@@ -61,14 +48,10 @@ export default function MarketOverviewPanel() {
   };
 
   useEffect(() => {
-    void fetchData();
-    const interval = setInterval(() => {
-      void fetchData();
-    }, 20000);
-    return () => clearInterval(interval);
+    return startPolling(fetchData, 20000);
   }, []);
 
-  const rows = indices.length > 0 ? indices : FALLBACK_INDICES;
+  const rows = indices;
   const selected = rows.find((item) => item.symbol === selectedSymbol) || rows[0];
   const sortedByMove = [...rows].sort((a, b) => Math.abs(Number(b.change_pct || 0)) - Math.abs(Number(a.change_pct || 0)));
   const chartData = (selected?.points || []).map((point) => {
@@ -88,6 +71,9 @@ export default function MarketOverviewPanel() {
 
   if (loading) {
     return <div className="card text-sm text-slate-300">Loading major indices...</div>;
+  }
+  if (rows.length === 0) {
+    return <div role="alert" className="card text-sm text-rose-300">{error || 'No market data available. Retrying shortly.'}</div>;
   }
 
   return (

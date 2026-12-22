@@ -5,8 +5,8 @@ import '../globals.css';
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'IERG4340 Paper Trading Bot',
-  description: 'Multi-strategy paper trading system with covered calls, stock screening, and forex trading',
+  title: 'Market Research',
+  description: 'Market overview and ticker research',
 };
 
 export default function RootLayout({

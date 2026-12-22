@@ -18,3 +18,5 @@ venv/
 dist/
 build/
 backend/data/last_broker_snapshot.json
+backend/data/football_journal.sqlite3*
+hkjc betting history/

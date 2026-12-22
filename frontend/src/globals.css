@@ -4,55 +4,81 @@
 
 @layer base {
   :root {
-    --bg-0: #06090f;
-    --bg-1: #0b121b;
-    --surface: #101a27;
-    --surface-2: #162234;
-    --line: #26364d;
-    --text-0: #e7edf5;
-    --text-1: #aeb9c7;
-    --accent: #7eb6ff;
-    --accent-strong: #4f8ef0;
-    --good: #4ade80;
-    --bad: #fb7185;
-    --warn: #fbbf24;
+    color-scheme: dark;
+    --bg-0: #080d16;
+    --bg-1: #0d1624;
+    --surface: #111c2c;
+    --surface-2: #17253a;
+    --line: #29394f;
+    --text-0: #edf3fa;
+    --text-1: #aab8ca;
+    --accent: #72d6cf;
+    --accent-strong: #36b9ad;
+    --good: #45d6a0;
+    --bad: #ff7185;
+    --warn: #f2bd61;
   }
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   color: var(--text-0);
   background:
-    radial-gradient(1200px 600px at 0% -10%, rgba(126, 182, 255, 0.14), transparent 50%),
-    radial-gradient(900px 420px at 100% -5%, rgba(40, 60, 88, 0.22), transparent 50%),
-    linear-gradient(170deg, var(--bg-1), var(--bg-0));
+    radial-gradient(1000px 500px at 8% -18%, rgba(66, 160, 165, 0.13), transparent 60%),
+    radial-gradient(850px 460px at 100% 0%, rgba(67, 102, 158, 0.12), transparent 58%),
+    linear-gradient(165deg, #0d1725 0%, var(--bg-0) 58%);
   min-height: 100vh;
+}
+
+::selection {
+  color: #061416;
+  background: rgba(114, 214, 207, 0.8);
 }
 
 .chart-container {
   @apply w-full h-96 rounded-2xl p-4;
-  background: linear-gradient(170deg, rgba(16, 38, 51, 0.88), rgba(13, 31, 41, 0.88));
-  border: 1px solid var(--line);
+  background: linear-gradient(160deg, rgba(20, 34, 52, 0.94), rgba(14, 24, 38, 0.96));
+  border: 1px solid rgba(115, 145, 177, 0.2);
 }
 
 .card {
-  @apply rounded-2xl p-5 md:p-6 shadow-xl shadow-slate-950/30;
-  background: linear-gradient(170deg, rgba(22, 34, 52, 0.88), rgba(16, 26, 39, 0.88));
-  border: 1px solid var(--line);
-  backdrop-filter: blur(8px);
+  @apply rounded-2xl p-5 md:p-6 shadow-xl shadow-slate-950/25;
+  background: linear-gradient(155deg, rgba(20, 32, 49, 0.96), rgba(14, 23, 36, 0.97));
+  border: 1px solid rgba(115, 145, 177, 0.19);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.16);
 }
 
 .btn-primary {
   @apply px-4 py-2 rounded-xl font-semibold transition-all duration-200;
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-  color: #07111f;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: linear-gradient(135deg, #91e3dc, var(--accent-strong));
+  color: #071716;
+  border: 1px solid rgba(167, 245, 237, 0.28);
+  box-shadow: 0 5px 16px rgba(54, 185, 173, 0.16);
 }
 
 .btn-secondary {
   @apply px-4 py-2 rounded-xl font-semibold transition-all duration-200;
-  background: linear-gradient(160deg, rgba(28, 60, 76, 0.85), rgba(19, 45, 59, 0.85));
-  border: 1px solid var(--line);
+  background: linear-gradient(160deg, rgba(31, 48, 69, 0.9), rgba(19, 31, 48, 0.95));
+  border: 1px solid rgba(115, 145, 177, 0.25);
   color: var(--text-0);
+}
+
+.btn-primary:hover,
+.btn-secondary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .app-shell {
@@ -61,38 +87,38 @@ body {
 
 .input-modern {
   @apply w-full rounded-xl px-3 py-2 outline-none transition;
-  background: rgba(16, 38, 51, 0.65);
-  border: 1px solid var(--line);
+  background: rgba(8, 15, 26, 0.62);
+  border: 1px solid rgba(115, 145, 177, 0.28);
   color: var(--text-0);
 }
 
 .input-modern:focus {
-  border-color: rgba(38, 198, 181, 0.9);
-  box-shadow: 0 0 0 3px rgba(38, 198, 181, 0.2);
+  border-color: rgba(114, 214, 207, 0.9);
+  box-shadow: 0 0 0 3px rgba(114, 214, 207, 0.15);
 }
 
 .metric-value {
-  @apply text-xl md:text-2xl font-semibold tracking-tight;
+  @apply text-xl md:text-2xl font-semibold tracking-tight tabular-nums;
 }
 
 .tab-pill {
-  @apply shrink-0 rounded-xl px-4 py-2.5 text-sm md:text-base font-semibold transition-all duration-200;
-  color: #c8dde5;
-  background: rgba(16, 38, 51, 0.55);
-  border: 1px solid rgba(80, 117, 132, 0.55);
+  @apply shrink-0 rounded-xl px-3.5 py-2 text-sm font-medium transition-all duration-200;
+  color: #bac8d9;
+  background: rgba(14, 25, 40, 0.78);
+  border: 1px solid rgba(115, 145, 177, 0.2);
 }
 
 .tab-pill:hover {
-  color: #ffffff;
-  border-color: rgba(128, 175, 194, 0.7);
-  background: rgba(22, 49, 63, 0.85);
+  color: var(--text-0);
+  border-color: rgba(114, 214, 207, 0.48);
+  background: rgba(25, 47, 62, 0.9);
 }
 
 .tab-pill-active {
-  color: #050d18;
-  border-color: rgba(126, 182, 255, 0.95);
-  background: linear-gradient(135deg, #9cc9ff, #72b0ff);
-  box-shadow: 0 10px 24px rgba(126, 182, 255, 0.35);
+  color: #d7fffa;
+  border-color: rgba(114, 214, 207, 0.62);
+  background: linear-gradient(135deg, rgba(44, 119, 119, 0.5), rgba(26, 75, 88, 0.58));
+  box-shadow: inset 0 1px rgba(220, 255, 250, 0.08), 0 5px 18px rgba(15, 106, 105, 0.16);
 }
 
 .text-profit {
@@ -111,6 +137,17 @@ body {
 
 .scroll-row::-webkit-scrollbar {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 .range-modern {

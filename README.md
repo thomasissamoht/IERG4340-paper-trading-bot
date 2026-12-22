@@ -1,270 +1,177 @@
-# IERG4340 Paper Trading System
+# Market Research Dashboard
 
-A comprehensive, multi-strategy paper trading bot with interactive web dashboard for demonstrating quantitative trading concepts.
+A local dashboard for market overview and ticker research. Market data
+comes from Yahoo Finance and may be delayed, incomplete or unavailable. Heuristic
+scores are not predictions or financial advice.
 
-## 🎯 Features
+## Recent updates
 
-### Trading Strategies
-- **Blowup Stock Bot**: Identifies high-growth stocks using relative volume, P/E ratios, and analyst sentiment
-- **Covered Call Bot**: Sells 0DTE (same-day) covered calls on major indices (SPY, QQQ, IWM) for premium collection
-- **Forex Bot**: Trades major forex pairs (EUR/USD, GBP/USD, USD/JPY) with momentum-based signals
+- Added Options Lab, LEAPS position tracking, and an HKD LEAPS value goal with
+  illustrative scenarios, analyst context and exploratory simulations.
+- Added delayed options trade monitoring, automatic historical football corner
+  insights and an experimental first-half-corners model.
+- Added local HKJC statement summaries and an in-app Tuesday export reminder;
+  personal statements and the local database are excluded from Git.
+- Reworked the app as a local research dashboard. Broker execution, trading
+  bots, the previous demo portfolio and backtesting interfaces were removed.
 
-### Dashboard Capabilities
-- Real-time portfolio monitoring with daily P&L
-- Strategy allocation control (customizable percentages for each strategy)
-- Market screening results with opportunity scores
-- Configurable filters for each strategy
-- Multi-mode presets (Balanced, Aggressive, Conservative, etc.)
-- User-friendly, Vercel-ready web interface
+The optional Whale Activity tab monitors individual reported US options trades
+with at least $500,000 in premium using delayed Massive data. These are trade
+prints, not orders: call/put does not identify a buyer, seller, opening or
+closing trade, or the trader's intent.
 
-### API-Agnostic Design
-- Primary: Interactive Brokers (IBKR) paper trading API
-- Extensible to Alpaca, other brokers
-- Abstract broker interface for easy integration
+The Options Lab compares long calls, long puts and covered calls against a
+user-selected directional view using Yahoo Finance option quotes and a simple
+20/50-day trend and volatility screen. It is an unvalidated research prototype,
+not a forecast or trading recommendation. Quotes may be delayed or incomplete;
+earnings are not checked automatically, and the app does not place orders.
 
-## 📋 Project Structure
+The LEAPS tab lets you manually enter long US call and put positions and
+calculate indicative P&L at the reported bid and hypothetical expiry outcomes.
+Positions are stored unencrypted in the current browser's local storage; anyone
+using that browser may be able to read them. Only ticker and expiration are sent
+to the backend to load quotes. Standard 100-share contracts must be verified
+by the user; quote timestamps, Greeks and adjusted-contract checks are unavailable.
 
-```
-IERG4340-paper-trading-bot/
-├── backend/                    # Python Flask API server
-│   ├── api/                   # REST API endpoints
-│   ├── brokers/               # Broker integrations (abstract + IBKR)
-│   ├── bots/                  # Trading strategy bot implementations
-│   ├── screeners/             # Market opportunity screeners
-│   ├── data/                  # Data generation & mock data
-│   ├── config.py              # Strategy configuration
-│   └── requirements.txt        # Python dependencies
-├── frontend/                  # Next.js web dashboard
-│   ├── src/
-│   │   ├── app/              # Next.js pages
-│   │   ├── components/       # React components
-│   │   ├── lib/             # API client utilities
-│   │   └── globals.css      # Styling
-│   ├── package.json
-│   └── tsconfig.json
-├── docs/                     # Documentation
-│   ├── API.md               # API endpoint reference
-│   ├── DEPLOYMENT.md        # Vercel deployment guide
-│   └── ARCHITECTURE.md      # System design
-└── README.md
-```
+The home page includes an options-only LEAPS goal (default HK$1 million), not
+the NAV of the full account. It reads positions and the configurable goal from
+unencrypted browser storage, requests only tickers/expirations and public market
+data, and calculates locally. It uses reported option bids and a Yahoo USD/HKD
+daily reference. Same-day hypothetical single-underlying thresholds hold other
+underlyings, volatility and FX fixed.
 
-## 🚀 Quick Start
+Company and analyst context includes available forward P/E, forward EPS,
+revenue growth, analyst opinions and price targets, alongside option bid/ask,
+quoted implied volatility and realized volatility. Analyst low/mean/high targets
+are used as hypothetical same-day single-stock repricing scenarios, not future
+forecasts: other stocks stay at their bids and option volatility and FX remain
+fixed. Target dates and field timestamps are unavailable; time decay to a
+future target date is not modeled. Missing fields are shown as unavailable.
+These fundamentals and analyst estimates do not change the probability model.
 
-### Backend Setup
+The three year-end probabilities are exploratory Monte Carlo estimates of
+whether the goal is reached at any sampled daily close, not forecasts or
+guarantees. They resample aligned daily log-return vectors from up to one year
+of history, comparing historical mean returns with zero mean log returns. The
+option model is European, with zero interest/dividends and fixed volatility
+calibrated to the reported bid. Expiring options are sold at intrinsic value
+and proceeds retained as USD cash; there are no new deposits or reinvestment.
+FX is held constant. Simulated US weekdays include market holidays, intraday
+hits are missed, and early exercise, volatility/FX changes, fees and taxes
+are ignored. Quote timestamps are unavailable and data can be stale. Missing,
+inconsistent or uncalibratable quotes and insufficient daily history prevent
+the estimate. Sampling intervals do not reflect model uncertainty.
 
-```bash
+The home page and Football tab automatically show descriptive corner statistics
+from the FootyStats public 2025/26 English Premier League sample. On first load,
+the backend downloads one season-match response and stores the selected fields
+locally in `backend\data\football_journal.sqlite3`; subsequent loads use that
+fixed historical snapshot. Missing or inconsistent rows are excluded and counted.
+Second-half team averages are grouped by the half-time score, not by the moment
+of a goal. This is not live data, individual-corner analysis, a betting
+recommendation or a profitability backtest. The provider's historical data
+terms should be checked before wider use.
+
+An experimental logistic-regression model trains automatically on this sample
+to study first-half under 3.5 corners. Its features are each team's previous
+3–5 available match totals, excluding results within six hours of kickoff.
+Earlier matches train the model; later matches test it against a training-period
+average baseline. The fitted parameters and evaluation are stored locally with
+the historical snapshot. A single small test is not evidence of betting edge,
+and historical data corrections and point-in-time availability are unverified.
+There are no current-fixture predictions or odds-based profit estimates.
+
+The home and Football tabs read Chinese-language HKJC account-statement `.txt`
+exports from `hkjc betting history\` in the repository root. Files and the
+local database are excluded from Git, but are **not encrypted**. The local,
+unauthenticated backend exposes financial data to local clients, including
+individual bets when the optional review is opened;
+keep it private and do not expose it to the network. The app does not connect
+to HKJC or send statements to FootyStats. Refresh the page after exporting.
+Overlapping records are deduplicated; conflicts and unsupported records are
+reported. A full win is inferred only when the recorded credit equals stake
+times odds; no-credit bets are unconfirmed unless individually confirmed.
+Other payouts, including partial settlements, are not treated as wins or
+losses. Coverage is limited to the exported files, not necessarily all bets.
+Previously confirmed losses are stored locally in the football database.
+The optional no-credit review lets you confirm or undo an individual loss;
+it cannot classify partial or other credited settlements.
+The history identifies research interests but is not used to fit the current
+model: personal bet selection and settlement data are not an unbiased match
+dataset. Each Tuesday, a reminder appears in the app using device local time
+while the page is open; it does not send notifications when closed.
+
+The optional Football Journal is a manual English Premier League research diary: record
+dated team observations and pre-match first-half or full-time corner scenarios,
+then enter results yourself. Fixtures, odds, results and timestamps are not
+independently verified. It does not make predictions or place bets. Journal entries are stored unencrypted in
+`backend\data\football_journal.sqlite3` and cannot currently be edited or
+deleted in the app; back up this private file separately if needed. Entries
+are excluded from Git. Keep the unauthenticated backend local.
+Optional tactical tags describe the user's interpretations, not verified team
+traits. New scenarios can link previously recorded tagged observations; the
+data summary counts completed scenarios and fixtures without claiming a model
+is ready. The manual journal itself is not used to train the model. There is
+no event-level history or automated betting signal.
+
+The app does not connect to a broker, place orders, or run trading bots. The
+Options Lab only filters a user-selected thesis; it does not forecast direction
+or recommend execution. Real-account import, broker-synced portfolio valuation, and options
+backtesting are **not implemented yet**.
+
+## Run locally (Windows)
+
+In one PowerShell terminal:
+
+With Python 3.11 installed:
+
+```powershell
 cd backend
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Install dependencies
+py -3.11 -m venv venv
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-# Start API server
-python api/app.py
+$env:MASSIVE_API_KEY = "your-key" # Optional; set privately in this terminal
+python api\app.py
 ```
 
-The API will be available at `http://localhost:5000/api`
+In another terminal:
 
-### Frontend Setup
-
-```bash
+```powershell
 cd frontend
-
-# Install dependencies
 npm install
-
-# Create environment file
-echo "NEXT_PUBLIC_API_URL=http://localhost:5000/api" > .env.local
-
-# Start development server
 npm run dev
 ```
 
-Dashboard will be at `http://localhost:3000`
+Open `http://localhost:3000`. The backend listens on `127.0.0.1:5000` by default.
+Set `NEXT_PUBLIC_API_URL` in `frontend\.env.local` if the backend URL differs.
 
-## 🔌 Configuration
+Whale Activity requires a Massive subscription that includes the delayed
+options trades WebSocket (for example, Options Developer). Set the API key only
+in the backend process environment; do not put it in frontend configuration or
+commit it. Install the requirements again in your virtual environment after an
+update. Start monitoring from the tab; there is no automatic connection or
+historical backfill. Polling stops when the tab is inactive or hidden, and the
+backend closes the feed after approximately 45 seconds without a renewal.
 
-### Environment Variables
+The feed is 15 minutes delayed and not exhaustive. Only contracts explicitly
+verified as standard 100-share contracts are displayed; contracts with missing
+or ambiguous reference metadata, adjusted contracts, interrupted data and
+overflow can be missed. The tab reports known gaps and retains at most 200
+prints. Premium is trade price × contracts × 100, in US dollars. DTE means
+calendar days from the trade date in US Eastern time.
 
-**Backend (.env)**
+Existing watchlists, configuration, trade history and simulated portfolio files
+are left untouched, but are no longer displayed. Saved scanner presets in the
+browser are also left untouched. Back up this data before modifying it.
+
+The API has no authentication. Keep it local; do not expose it or connect a live
+brokerage account. See [deployment guidance](docs/DEPLOYMENT.md) and the
+[API reference](docs/API.md).
+
+## Checks
+
+```powershell
+python -m unittest discover -s backend\tests -v
+npm --prefix frontend run build
+node --test frontend\tests\leaps.test.mjs # Node.js 22.18+ with TypeScript stripping
 ```
-IB_HOST=127.0.0.1
-IB_PORT=7497              # Paper trading port
-IB_CLIENT_ID=100
-AUTO_BUY_SHARES=false     # Don't auto-buy to round positions
-```
-
-**Frontend (.env.local)**
-```
-NEXT_PUBLIC_API_URL=http://localhost:5000/api
-```
-
-### Strategy Configuration
-
-Edit `data/user_config.json` to customize:
-- Strategy allocation percentages
-- Screener thresholds (relative volume, P/E, etc.)
-- Covered call parameters (delta, premium %, DTE)
-- Forex pair selection and leverage
-
-Example:
-```json
-{
-  "mode": "balanced",
-  "allocation": {
-    "blowup_stocks_pct": 33.33,
-    "covered_calls_pct": 33.33,
-    "forex_pct": 33.34
-  },
-  "fundamental_screener": {
-    "relative_volume_threshold": 2.0,
-    "pe_ratio_max": 30.0,
-    "price_min": 5.0,
-    "price_max": 500.0
-  },
-  "option_screener": {
-    "symbols": ["SPY", "QQQ", "IWM", "UVXY"],
-    "min_premium_pct": 0.5,
-    "target_delta": 0.25
-  }
-}
-```
-
-## 📊 API Endpoints
-
-### Account & Portfolio
-- `GET /api/account` - Account snapshot (value, P&L, cash)
-- `GET /api/positions` - List open positions
-- `GET /api/portfolio-history?days=30` - Daily P&L history
-
-### Configuration
-- `GET /api/config/current` - Current user configuration
-- `GET /api/config/presets` - Available strategy presets
-- `POST /api/config/update` - Save custom configuration
-- `POST /api/mode/set` - Switch trading mode
-
-### Screening
-- `GET /api/screen/blowup-stocks` - High-growth stock candidates
-- `GET /api/screen/covered-calls` - 0DTE covered call opportunities
-- `GET /api/screen/forex` - Forex trading signals
-
-### Trading
-- `POST /api/trade/place-order` - Place new order
-- `POST /api/trade/cancel-order/{orderId}` - Cancel order
-
-## 🧪 Demo Mode
-
-The system includes **realistic mock data** so you can demo immediately without IBKR setup:
-1. Starts with mock portfolio data
-2. Generates realistic screening results
-3. Simulates daily P&L
-
-Perfect for professor demonstrations!
-
-## 📱 Deployment to Vercel
-
-### Prerequisites
-- Vercel account
-- GitHub repository
-
-### Steps
-
-```bash
-# Push frontend to GitHub
-cd frontend
-git init
-git add .
-git commit -m "Initial commit"
-git push origin main
-
-# In Vercel dashboard:
-# 1. Import project from GitHub
-# 2. Set Environment Variables:
-#    NEXT_PUBLIC_API_URL = https://your-api-server.com/api
-# 3. Deploy
-```
-
-### Backend Deployment
-For production, deploy the backend separately:
-- **Railway**: `pip install flask gunicorn && gunicorn api.app:app`
-- **Heroku**: Add Procfile with gunicorn command
-- **AWS/GCP**: Containerize with Docker
-
-See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for details.
-
-## 🏗️ Architecture
-
-### Backend Flow
-1. **Config Manager** → Loads user preferences and strategy allocation
-2. **Broker Interface** → Abstracts API-specific details (IBKR, Alpaca, etc.)
-3. **Screeners** → Generate trading opportunities using fundamental & technical analysis
-4. **Bots** → Execute trading logic based on signals
-5. **API Server** → Exposes REST endpoints for frontend
-
-### Frontend Flow
-1. **Dashboard** → Main view with tab navigation
-2. **Charts** → Recharts for portfolio visualization
-3. **Panels** → Positions, screening results, settings
-4. **API Client** → Communicates with backend via axios
-5. **Store** → Zustand for state management
-
-## 🎓 Educational Value
-
-This system demonstrates:
-- **Quantitative Finance**: Fundamental analysis, options Greeks, risk management
-- **Systems Design**: Broker integration, API design, state management
-- **Full-Stack Development**: Python backend, React/Next.js frontend
-- **Deployment**: Vercel, cloud deployment strategies
-- **Software Patterns**: Factory pattern (brokers), MVC (React), configuration management
-
-## 📚 Documentation
-
-- [API Reference](docs/API.md) - Detailed endpoint documentation
-- [Architecture](docs/ARCHITECTURE.md) - System design & patterns
-- [Deployment Guide](docs/DEPLOYMENT.md) - Production deployment steps
-- [Configuration Guide](docs/CONFIG.md) - All customization options
-
-## 🔐 Security Notes
-
-- Uses **paper trading APIs** only (no real money)
-- IBKR credentials should be in `.env` (never commit!)
-- API runs on localhost by default
-- Before production deployment, add authentication & HTTPS
-
-## 🤝 Contributing
-
-Feel free to extend this system with:
-- Additional screening criteria
-- New trading strategies
-- Support for more brokers
-- Advanced charting features
-- Machine learning models
-
-## 📝 License
-
-Educational use. Please cite IERG4340 course.
-
-## 🆘 Troubleshooting
-
-**API won't start**
-- Verify Python 3.8+ installed
-- Check Flask installed: `pip list | grep flask`
-- Port 5000 not in use: `lsof -i :5000`
-
-**Dashboard shows no data**
-- Check API is running: `curl http://localhost:5000/api/status/health`
-- Verify `NEXT_PUBLIC_API_URL` in `.env.local`
-- Check browser console for errors
-
-**IBKR connection fails**
-- Ensure IB Gateway/TWS running on port 7497 (paper)
-- Check `IB_HOST` and `IB_PORT` in backend config
-- System falls back to mock data if broker unavailable
-
----
-
-Built for IERG4340 - Algorithmic Trading Systems

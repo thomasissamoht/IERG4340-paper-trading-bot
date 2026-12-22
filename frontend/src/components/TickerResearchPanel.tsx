@@ -99,22 +99,12 @@ export default function TickerResearchPanel() {
   const [contextError, setContextError] = useState('');
   const [result, setResult] = useState<ResearchResult | null>(null);
   const [regime, setRegime] = useState<any>(null);
-  const [regimePerformance, setRegimePerformance] = useState<any>(null);
 
   useEffect(() => {
     const loadContext = async () => {
       try {
-        const [regimeRes, perfRes] = await Promise.allSettled([
-          marketApi.getRegime(),
-          marketApi.getPerformanceByRegime('blowup_stocks'),
-        ]);
-
-        if (regimeRes.status === 'fulfilled') {
-          setRegime(regimeRes.value.data);
-        }
-        if (perfRes.status === 'fulfilled') {
-          setRegimePerformance(perfRes.value.data);
-        }
+        const regimeRes = await marketApi.getRegime();
+        setRegime(regimeRes.data);
         setContextError('');
       } catch (e: any) {
         setContextError(e?.response?.data?.error || 'Market context unavailable');
@@ -125,14 +115,6 @@ export default function TickerResearchPanel() {
 
     void loadContext();
   }, []);
-
-  const researchByRegime = useMemo(() => {
-    const byRegime = regimePerformance?.by_regime || {};
-    return Object.entries(byRegime).sort((a: any, b: any) => Number(b[1]?.win_rate ?? 0) - Number(a[1]?.win_rate ?? 0));
-  }, [regimePerformance]);
-
-  const bestRegimeEntry = researchByRegime[0];
-  const bestRegimeData = bestRegimeEntry?.[1] as any;
 
   const badgeClass = useMemo(() => {
     const action = result?.recommendation?.action;
@@ -393,17 +375,19 @@ export default function TickerResearchPanel() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold">Decision Context</h3>
-              <p className="text-sm text-slate-300">Confidence, regime fit, and why the idea matters.</p>
+              <p className="text-sm text-slate-300">Heuristic score and market context; not a prediction or financial advice.</p>
             </div>
-            <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${confidenceClass} border-current/30 bg-slate-900/30`}>
-              {confidenceBand} Confidence
-            </span>
+            {result && (
+              <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${confidenceClass} border-current/30 bg-slate-900/30`}>
+                {confidenceBand} Score
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl border border-slate-600/60 bg-slate-900/30 p-3">
               <p className="text-[11px] uppercase tracking-wide text-slate-300">Score</p>
-              <p className={`text-2xl font-bold ${confidenceClass}`}>{confidenceScore}</p>
+              <p className={`text-2xl font-bold ${confidenceClass}`}>{result ? confidenceScore : 'N/A'}</p>
             </div>
             <div className="rounded-xl border border-slate-600/60 bg-slate-900/30 p-3">
               <p className="text-[11px] uppercase tracking-wide text-slate-300">Regime</p>
